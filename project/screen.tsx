@@ -1,93 +1,213 @@
-import { geoMercator, geoPath } from "../vendor/geography.js";
-import { defineElement, asset } from "@vizzy/sdk";
-import { wall } from "../shared/wall";
+import { defineElement, publicState, asset } from "@vizzy/sdk";
+import {
+  Deck,
+  WebMercatorViewport,
+  LineLayer,
+  ScatterplotLayer,
+  GeoJsonLayer,
+} from "../vendor/deck.js";
 import { routes } from "../shared/routes";
 import { CITY_MAP_VIEWS } from "../shared/cities";
 import type { View } from "../server/index";
+const LINE_REVEAL_STEPS = 96;
+type ArcSegment = { id: string; weight: number; start: [number, number]; end: [number, number] };
+type CurvedSegment = { id: string; source: number[]; target: number[]; weight: number; t: number };
+type SiteMarker = { id: string; position: number[]; weight: number };
+
 export default defineElement(async (ctx) => {
-  const chunks = await Promise.all(
-    [0, 1].map(
-      async (i) => JSON.parse(await asset("assets/europe-" + i + ".json")) as number[][][][],
-    ),
-  );
-  const region = {
-    type: "MultiPolygon",
-    coordinates: chunks.flat().map((p) => p.map((r) => r.map(([x, y]) => [x / 100, y / 100]))),
-  };
-  return wall<View>(ctx, { city: "london", zoom: 9, seed: 1 }, (g, s, w, h) => {
-    const { longitude, latitude } = CITY_MAP_VIEWS[s.city];
-    const u = Math.min(w / 1100, h / 700);
-    const scale = u * 48 * 2 ** ((s.zoom - 9) / 2);
-    const dx = w / (ctx.layout?.columns ?? 1),
-      dy = h / (ctx.layout?.rows ?? 1),
-      x = dx * (ctx.col ?? 0),
-      y = dy * (ctx.row ?? 0);
-    const projection = geoMercator()
-      .scale((scale * 180) / Math.PI)
-      .center([longitude, latitude])
-      .translate([w / 2, h / 2])
-      .clipExtent([
-        [x - 4, y - 4],
-        [x + dx + 4, y + dy + 4],
-      ]);
-    const xy = ([a, b]: number[]) => projection([a, b]);
-    g.fillStyle = "#111c25";
-    g.fillRect(0, 0, w, h);
-    g.beginPath();
-    geoPath(projection, g)(region);
-    g.fillStyle = "#202628";
-    g.fill("evenodd");
-    g.strokeStyle = "#50606a";
-    g.lineWidth = u * 0.6;
-    g.stroke();
-    const labels = new Map<string, number[]>();
-    let seed = s.seed;
-    const selected = routes
-      .map((r) => ({ r, n: (seed = (seed * 16807) % 2147483647) }))
-      .sort((a, b) => a.n - b.n)
-      .slice(0, 20);
-    const names = new Set(selected.flatMap(({ r }) => [r.fromCity, r.toCity]));
-    for (const r of routes) {
-      const [x, y] = xy(r.start),
-        [a, b] = xy(r.end);
-      const active = selected.some((v) => v.r === r);
-      g.beginPath();
-      g.moveTo(x, y);
-      g.quadraticCurveTo((a + x) / 2, (y + b) / 2 - Math.hypot(x - a, y - b) * 0.25, a, b);
-      g.strokeStyle = active ? "#fa435b" : "#798b9c65";
-      g.lineWidth = active ? u * (1 + r.weight * 0.2) : u;
-      g.stroke();
-      labels.set(r.fromCity, r.start);
-      labels.set(r.toCity, r.end);
-    }
-    for (const [name, pos] of labels) {
-      const [x, y] = xy(pos);
-      g.fillStyle = names.has(name) ? "#fff" : "#8993a3";
-      g.beginPath();
-      g.arc(x, y, 4 * u, 0, 2 * Math.PI);
-      g.fill();
-      if (!names.has(name)) continue;
-      g.font = "600 " + 10 * u + "px sans-serif";
-      g.strokeStyle = "#081625";
-      g.lineWidth = 5 * u;
-      g.strokeText(name, x + 7 * u, y - 6 * u);
-      g.fillStyle = "#edf8ff";
-      g.fillText(name, x + 7 * u, y - 6 * u);
-    }
-    g.fillStyle = "#081625ed";
-    g.fillRect(0, 0, w, 90 * u);
-    g.fillStyle = "#ff7080";
-    g.font = "bold " + 15 * u + "px monospace";
-    g.fillText("EUROPE   /   ROUTE EXPLORER", 26 * u, 32 * u);
-    g.font = "600 " + 32 * u + "px sans-serif";
-    g.fillStyle = "white";
-    g.fillText(s.city[0].toUpperCase() + s.city.slice(1), 26 * u, 69 * u);
-    g.font = 16 * u + "px monospace";
-    g.textAlign = "right";
-    g.fillText(
-      "20 highlighted   /   " + routes.length + " routes   ·   zoom " + s.zoom,
-      w - 25 * u,
-      60 * u,
-    );
+  const polygons = JSON.parse(await asset("assets/europe.json")) as number[][][][];
+  const coast = new GeoJsonLayer({
+    id: "land",
+    data: {
+      type: "FeatureCollection",
+      features: polygons.map((p) => ({
+        type: "Feature",
+        properties: {},
+        geometry: {
+          type: "Polygon",
+          coordinates: p.map((r) => r.map(([x, y]) => [x / 100, y / 100])),
+        },
+      })),
+    },
+    getFillColor: [33, 37, 41],
+    getLineColor: [74, 84, 93],
+    lineWidthMinPixels: 1,
   });
+  const canvas = document.createElement("canvas");
+  canvas.style.cssText = "position:absolute;inset:0;width:100%;height:100%;background:#111c25";
+  const deck = new Deck({
+    canvas,
+    controller: false,
+    useDevicePixels: false,
+    deviceProps: { type: "webgl", webgl: { preserveDrawingBuffer: true } },
+    layers: [],
+  });
+  let current: View | undefined;
+  function update(view: View) {
+    const base = CITY_MAP_VIEWS[view.city];
+    const w = ctx.layout?.screenWidth ?? 1920,
+      h = ctx.layout?.screenHeight ?? 1080;
+    const viewport = new WebMercatorViewport({ ...base, zoom: view.zoom, width: w, height: h });
+    const [cx, cy] = viewport.project([base.longitude, base.latitude]);
+    const [longitude, latitude] = viewport.unproject([
+      cx + ((ctx.col ?? 0) + 0.5 - (ctx.layout?.columns ?? 1) / 2) * w,
+      cy + ((ctx.row ?? 0) + 0.5 - (ctx.layout?.rows ?? 1) / 2) * h,
+    ]);
+    let seed = view.seed;
+    const selected = (
+      view.seed === 1
+        ? routes
+        : routes
+            .map((r) => ({ r, n: (seed = (seed * 16807) % 2147483647) }))
+            .sort((a, b) => a.n - b.n)
+            .slice(0, 24)
+            .map((v) => v.r)
+    ) as ArcSegment[];
+    const points = buildSiteMarkers(selected);
+    const lines = buildCurvedSegments(selected);
+    deck.setProps({
+      viewState: {
+        longitude,
+        latitude,
+        zoom: view.zoom + Math.log2(Math.max(1, innerWidth) / w),
+        pitch: 0,
+        bearing: 0,
+      },
+      layers: [
+        coast,
+        new ScatterplotLayer({
+          id: "site-markers",
+          data: points,
+          getPosition: (d: SiteMarker) => d.position,
+          getRadius: (d: SiteMarker) => 7 + d.weight * 1.4,
+          radiusUnits: "pixels",
+          radiusMinPixels: 7,
+          radiusMaxPixels: 28,
+          stroked: true,
+          lineWidthMinPixels: 2.5,
+          getLineColor: [255, 250, 210, 255],
+          getFillColor: [255, 255, 255, 255],
+        }),
+        new LineLayer({
+          id: "segments-lines",
+          data: lines,
+          getSourcePosition: (d: CurvedSegment) => d.source,
+          getTargetPosition: (d: CurvedSegment) => d.target,
+          getWidth: (d: CurvedSegment) => 3 + d.weight * 0.3,
+          widthUnits: "pixels",
+          getColor: (d: CurvedSegment) => [
+            255,
+            Math.round(72 + 152 * d.t),
+            Math.round(72 + 30 * d.t),
+            242,
+          ],
+        }),
+      ],
+    });
+  }
+  async function refresh() {
+    try {
+      const next = (await publicState<View>()) ?? { city: "london", zoom: 9, seed: 1 };
+      if (
+        !current ||
+        next.city !== current.city ||
+        next.seed !== current.seed ||
+        next.zoom !== current.zoom
+      ) {
+        update(next);
+        current = next;
+      }
+    } catch (e) {
+      console.warn("Keeping last map", String(e));
+    }
+    setTimeout(refresh, 1600);
+  }
+  addEventListener("resize", () => {
+    if (current) update(current);
+  });
+  requestAnimationFrame(() => void refresh());
+  return canvas;
 });
+function buildCurvedSegments(segments: ArcSegment[]) {
+  const curved: CurvedSegment[] = [];
+
+  for (const segment of segments) {
+    const points = createCurvePoints(segment.start, segment.end, LINE_REVEAL_STEPS, segment.weight);
+
+    for (let i = 0; i < points.length - 1; i++) {
+      const denominator = Math.max(1, points.length - 2);
+      curved.push({
+        id: `${segment.id}-${i}`,
+        source: points[i],
+        target: points[i + 1],
+        weight: segment.weight,
+        t: i / denominator,
+      });
+    }
+  }
+
+  return curved;
+}
+
+function buildSiteMarkers(segments: ArcSegment[]): SiteMarker[] {
+  // One marker at each endpoint communicates connection density hotspots.
+  const markers: SiteMarker[] = [];
+
+  for (const segment of segments) {
+    markers.push({
+      id: `${segment.id}-start`,
+      position: segment.start,
+      weight: segment.weight,
+    });
+    markers.push({
+      id: `${segment.id}-end`,
+      position: segment.end,
+      weight: segment.weight,
+    });
+  }
+
+  return markers;
+}
+
+function createCurvePoints(
+  start: [number, number],
+  end: [number, number],
+  steps: number,
+  weight: number,
+): Array<[number, number]> {
+  const sx = start[0];
+  const sy = start[1];
+  const ex = end[0];
+  const ey = end[1];
+
+  const dx = ex - sx;
+  const dy = ey - sy;
+  const length = Math.max(1e-6, Math.sqrt(dx * dx + dy * dy));
+
+  const mx = (sx + ex) / 2;
+  const my = (sy + ey) / 2;
+
+  const px = -dy / length;
+  const py = dx / length;
+
+  // Stronger bowing for long-distance links keeps arcs visually distinct at wide zoom.
+  const weightFactor = 0.18 + Math.min(0.22, weight * 0.025);
+  const distanceFactor = Math.pow(length, 0.9);
+  const curvature = Math.min(3.4, distanceFactor * weightFactor);
+
+  const cx = mx + px * curvature;
+  const cy = my + py * curvature;
+
+  const points: Array<[number, number]> = [];
+  for (let i = 0; i <= steps; i++) {
+    const t = i / steps;
+    const omt = 1 - t;
+
+    const x = omt * omt * sx + 2 * omt * t * cx + t * t * ex;
+    const y = omt * omt * sy + 2 * omt * t * cy + t * t * ey;
+
+    points.push([x, y]);
+  }
+
+  return points;
+}

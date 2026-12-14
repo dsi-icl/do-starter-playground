@@ -27,7 +27,8 @@ export default defineElement(() => {
             b.style.background = selected ? "#c93048" : "#243348";
           }
         }
-        label.textContent = "20 selected · " + s.city + " · zoom " + s.zoom;
+        label.textContent =
+          (s.seed === 1 ? "All routes · " : "24 selected · ") + s.city + " · zoom " + s.zoom;
         if (!zoom.matches(":active")) zoom.value = String(s.zoom);
       }
     } catch {}
