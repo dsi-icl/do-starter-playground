@@ -1,4 +1,4 @@
-export const routes = [
+export const routes: {id:string; weight:number; start:[number,number]; end:[number,number]; fromCity:string; toCity:string}[] = [
   {
     id: "seg-1",
     start: [5.0144, 52.309802],

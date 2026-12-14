@@ -10,7 +10,7 @@ import { routes } from "../shared/routes";
 import { CITY_MAP_VIEWS } from "../shared/cities";
 import type { View } from "../server/index";
 const LINE_REVEAL_STEPS = 96;
-type ArcSegment = { id: string; weight: number; start: [number, number]; end: [number, number] };
+type ArcSegment = (typeof routes)[number];
 type CurvedSegment = { id: string; source: number[]; target: number[]; weight: number; t: number };
 type SiteMarker = { id: string; position: number[]; weight: number };
 
@@ -62,7 +62,7 @@ export default defineElement(async (ctx) => {
             .sort((a, b) => a.n - b.n)
             .slice(0, 24)
             .map((v) => v.r)
-    ) as ArcSegment[];
+    );
     const points = buildSiteMarkers(selected);
     const lines = buildCurvedSegments(selected);
     deck.setProps({
