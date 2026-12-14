@@ -1,29 +1,44 @@
-import { defineElement } from "@vizzy/sdk";
+import { geoMercator, geoPath } from "../vendor/geography.js";
+import { defineElement, asset } from "@vizzy/sdk";
 import { wall } from "../shared/wall";
 import { routes } from "../shared/routes";
 import { CITY_MAP_VIEWS } from "../shared/cities";
 import type { View } from "../server/index";
-export default defineElement((ctx) =>
-  wall<View>(ctx, { city: "london", zoom: 9, seed: 1 }, (g, s, w, h) => {
+export default defineElement(async (ctx) => {
+  const chunks = await Promise.all(
+    [0, 1].map(
+      async (i) => JSON.parse(await asset("assets/europe-" + i + ".json")) as number[][][][],
+    ),
+  );
+  const region = {
+    type: "MultiPolygon",
+    coordinates: chunks.flat().map((p) => p.map((r) => r.map(([x, y]) => [x / 100, y / 100]))),
+  };
+  return wall<View>(ctx, { city: "london", zoom: 9, seed: 1 }, (g, s, w, h) => {
     const { longitude, latitude } = CITY_MAP_VIEWS[s.city];
     const u = Math.min(w / 1100, h / 700);
     const scale = u * 48 * 2 ** ((s.zoom - 9) / 2);
-    const north = (lat: number) => (Math.asinh(Math.tan((lat * Math.PI) / 180)) * 180) / Math.PI;
-    const xy = ([a, b]: number[]) =>
-      [w / 2 + (a - longitude) * scale, h / 2 + (north(latitude) - north(b)) * scale] as const;
-    g.fillStyle = "#090b0f";
+    const dx = w / (ctx.layout?.columns ?? 1),
+      dy = h / (ctx.layout?.rows ?? 1),
+      x = dx * (ctx.col ?? 0),
+      y = dy * (ctx.row ?? 0);
+    const projection = geoMercator()
+      .scale((scale * 180) / Math.PI)
+      .center([longitude, latitude])
+      .translate([w / 2, h / 2])
+      .clipExtent([
+        [x - 4, y - 4],
+        [x + dx + 4, y + dy + 4],
+      ]);
+    const xy = ([a, b]: number[]) => projection([a, b]);
+    g.fillStyle = "#111c25";
     g.fillRect(0, 0, w, h);
-    g.strokeStyle = "#1d222a";
-    g.lineWidth = u;
     g.beginPath();
-    for (let x = -30; x < 60; x += 2) {
-      g.moveTo(...xy([x, 20]));
-      g.lineTo(...xy([x, 80]));
-    }
-    for (let y = 20; y < 80; y += 2) {
-      g.moveTo(...xy([-30, y]));
-      g.lineTo(...xy([60, y]));
-    }
+    geoPath(projection, g)(region);
+    g.fillStyle = "#202628";
+    g.fill("evenodd");
+    g.strokeStyle = "#50606a";
+    g.lineWidth = u * 0.6;
     g.stroke();
     const labels = new Map<string, number[]>();
     let seed = s.seed;
@@ -74,5 +89,5 @@ export default defineElement((ctx) =>
       w - 25 * u,
       60 * u,
     );
-  }),
-);
+  });
+});
