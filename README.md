@@ -12,10 +12,10 @@ In a sibling Vite host with @vizzy/sdk 0.3.0 installed, add this plugin to the e
 import { vizzy } from '@vizzy/sdk/vite';
 
 // Add to plugins
-vizzy({ root: '../do-starter-vizzy', simulate: true })
+vizzy({ root: '../do-starter-vizzy' })
 ```
 
-Open `/__vizzy/` under the Vite base URL. Select **Controllers → Two** to exercise two clients sharing one simulated wall. No separate preview server is needed.
+Open the Vite base URL. Use `vizzy()` when Vite already starts at the workspace root. Set `shell: false` to keep an existing homepage and use `/__vizzy/`. Backend simulation is discovered from `server/index.ts`. Select **Controllers → Two** to exercise two clients sharing one simulated wall. Open the wall and controller links in separate windows to test the same wall. Both URLs must use the same `w` value. These are local previews. Studio loads the published entries from its project API and handles authentication outside the SDK frame.
 
 For a standalone preview with Bun installed and the Vizzy checkout alongside this repository in `../vizzy-integration`, run from this repository root. Adjust the checkout path if needed.
 
