@@ -4,6 +4,18 @@ Independent source-only port of dsi-icl/do-starter-playground at f8b4690. Push f
 
 The six original city presets and 100 route segments are included. A wall backend shares city, zoom and deterministic route selection across its tiles. The controller sends changes on release. The canvas uses offline country boundaries and curved routes. It does not load external map tiles, the website router or the original WebSocket server. State is per wall and release. Different walls can explore independently.
 
+## Local preview
+
+With Bun installed and the Vizzy checkout alongside this repository in `../vizzy-integration`, run from this repository root. Adjust the checkout path if needed.
+
+```sh
+bun ../vizzy-integration/packages/sdk/playground.ts project/screen.tsx --simulate
+```
+
+Open the printed URL. Choose 3 × 2 and select Paris on the controller. All six panels should move together.
+
+The SDK playground supplies the wall layout and one controller frame. This repository supplies [the screen](project/screen.tsx), [controller UI](project/controller.tsx) and [simulated backend entry](server/index.ts). See `packages/sdk/README.md` in the Vizzy checkout under **Workspace layout** for the full filesystem conventions and **Local preview** for the packaged CLI.
+
 ## Browser acceptance
 
 Use a clean reference at f8b4690. Compare /screen?c=1&r=0 and /control with the published port on a 3×2 wall. Run Vizzy's external application contract with VIZZY_PORT_GRID set to 3,2,1,0,0,0,2,0,0,1,1,1,2,1 and these literal environment values.
