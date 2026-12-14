@@ -1,4 +1,4 @@
-import { defineElement, h, dispatch, publicState } from "@vizzy/sdk";
+import { defineElement, h, dispatch, subscribe } from "@vizzy/sdk";
 import { CITY_MAP_VIEWS } from "../shared/cities";
 import type { View } from "../server/index";
 export default defineElement(() => {
@@ -16,25 +16,20 @@ export default defineElement(() => {
       .catch(() => (label.textContent = "Waiting for wall"));
   }
   zoom.onchange = () => send(Number(zoom.value));
-  async function update() {
-    try {
-      const s = await publicState<View>();
-      if (s) {
-        for (const b of document.querySelectorAll<HTMLButtonElement>("button")) {
-          const selected = b.textContent === s.city;
-          if (b.textContent && Object.hasOwn(CITY_MAP_VIEWS, b.textContent)) {
-            b.setAttribute("aria-pressed", String(selected));
-            b.style.background = selected ? "#c93048" : "#243348";
-          }
+  subscribe<View>("*", (s) => {
+    if (s) {
+      for (const b of document.querySelectorAll<HTMLButtonElement>("button")) {
+        const selected = b.textContent === s.city;
+        if (b.textContent && Object.hasOwn(CITY_MAP_VIEWS, b.textContent)) {
+          b.setAttribute("aria-pressed", String(selected));
+          b.style.background = selected ? "#c93048" : "#243348";
         }
-        label.textContent =
-          (s.seed === 1 ? "All routes · " : "24 selected · ") + s.city + " · zoom " + s.zoom;
-        if (!zoom.matches(":active")) zoom.value = String(s.zoom);
       }
-    } catch {}
-    setTimeout(update, 2000);
-  }
-  void update();
+      label.textContent =
+        (s.seed === 1 ? "All routes · " : "24 selected · ") + s.city + " · zoom " + s.zoom;
+      if (!zoom.matches(":active")) zoom.value = String(s.zoom);
+    }
+  });
   return (
     <main style="font:16px system-ui;color:white;background:#081625;min-height:100vh;padding:12px">
       <strong style="display:block;margin-bottom:10px">Control panel · Route explorer</strong>

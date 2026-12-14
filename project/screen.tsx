@@ -1,4 +1,4 @@
-import { defineElement, publicState, asset } from "@vizzy/sdk";
+import { defineElement, subscribe, asset } from "@vizzy/sdk";
 import {
   Deck,
   WebMercatorViewport,
@@ -105,9 +105,9 @@ export default defineElement(async (ctx) => {
       ],
     });
   }
-  async function refresh() {
+  subscribe<View>("*", (snapshot) => {
     try {
-      const next = (await publicState<View>()) ?? { city: "london", zoom: 9, seed: 1 };
+      const next = snapshot ?? { city: "london", zoom: 9, seed: 1 };
       if (
         !current ||
         next.city !== current.city ||
@@ -120,12 +120,11 @@ export default defineElement(async (ctx) => {
     } catch (e) {
       console.warn("Keeping last map", String(e));
     }
-    setTimeout(refresh, 1600);
-  }
+  });
   addEventListener("resize", () => {
     if (current) update(current);
   });
-  requestAnimationFrame(() => void refresh());
+  requestAnimationFrame(() => { if (!current) update({ city: "london", zoom: 9, seed: 1 }); });
   return canvas;
 });
 function buildCurvedSegments(segments: ArcSegment[]) {

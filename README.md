@@ -6,7 +6,7 @@ The six original city presets and 100 route segments are included. A wall backen
 
 ## Local preview
 
-In a sibling Vite host with @vizzy/sdk 0.3.0 installed, add this plugin to the existing Vite configuration. Adjust the checkout path relative to the Vite root.
+In a sibling Vite host with @vizzy/sdk 0.4.0 installed, add this plugin to the existing Vite configuration. Adjust the checkout path relative to the Vite root.
 
 ```ts
 import { vizzy } from '@vizzy/sdk/vite';
