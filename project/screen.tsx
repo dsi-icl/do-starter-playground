@@ -15,7 +15,7 @@ type CurvedSegment = { id: string; source: number[]; target: number[]; weight: n
 type SiteMarker = { id: string; position: number[]; weight: number };
 
 export default defineElement(async (ctx) => {
-  const polygons = JSON.parse(await asset("assets/europe.json")) as number[][][][];
+  const polygons = await (await asset("assets/europe.json")).json<number[][][][]>();
   const coast = new GeoJsonLayer({
     id: "land",
     data: {
