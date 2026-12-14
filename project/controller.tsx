@@ -5,6 +5,7 @@ export default defineElement(() => {
   const label = document.createElement("p");
   const zoom = document.createElement("input");
   zoom.type = "range";
+  zoom.setAttribute("aria-label", "Zoom level");
   zoom.min = "7";
   zoom.max = "12";
   zoom.value = "9";
@@ -19,7 +20,14 @@ export default defineElement(() => {
     try {
       const s = await publicState<View>();
       if (s) {
-        label.textContent = s.city + " · zoom " + s.zoom;
+        for (const b of document.querySelectorAll<HTMLButtonElement>("button")) {
+          const selected = b.textContent === s.city;
+          if (b.textContent && Object.hasOwn(CITY_MAP_VIEWS, b.textContent)) {
+            b.setAttribute("aria-pressed", String(selected));
+            b.style.background = selected ? "#c93048" : "#243348";
+          }
+        }
+        label.textContent = "20 selected · " + s.city + " · zoom " + s.zoom;
         if (!zoom.matches(":active")) zoom.value = String(s.zoom);
       }
     } catch {}
@@ -27,8 +35,8 @@ export default defineElement(() => {
   }
   void update();
   return (
-    <main style="font:18px system-ui;color:white;background:#081625;min-height:100vh;padding:24px">
-      <h2>Route explorer</h2>
+    <main style="font:16px system-ui;color:white;background:#081625;min-height:100vh;padding:12px">
+      <strong style="display:block;margin-bottom:10px">Control panel · Route explorer</strong>
       {Object.keys(CITY_MAP_VIEWS).map((city) => (
         <button
           style="background:#154664;color:white;border:none;margin:4px;padding:14px;text-transform:capitalize;font:inherit;border-radius:8px"

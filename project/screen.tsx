@@ -6,11 +6,14 @@ import type { View } from "../server/index";
 export default defineElement((ctx) =>
   wall<View>(ctx, { city: "london", zoom: 9, seed: 1 }, (g, s, w, h) => {
     const { longitude, latitude } = CITY_MAP_VIEWS[s.city];
-    const u = Math.min(w / 1100, h / 700),
-      scale = u * 23 * 2 ** ((s.zoom - 9) / 2);
+    const u = Math.min(w / 1100, h / 700);
+    const scale = u * 48 * 2 ** ((s.zoom - 9) / 2);
+    const north = (lat: number) => (Math.asinh(Math.tan((lat * Math.PI) / 180)) * 180) / Math.PI;
     const xy = ([a, b]: number[]) =>
-      [w * 0.45 + (a - longitude) * scale, h * 0.51 + (latitude - b) * scale * 1.48] as const;
-    g.strokeStyle = "#15344a";
+      [w / 2 + (a - longitude) * scale, h / 2 + (north(latitude) - north(b)) * scale] as const;
+    g.fillStyle = "#090b0f";
+    g.fillRect(0, 0, w, h);
+    g.strokeStyle = "#1d222a";
     g.lineWidth = u;
     g.beginPath();
     for (let x = -30; x < 60; x += 2) {
@@ -28,6 +31,7 @@ export default defineElement((ctx) =>
       .map((r) => ({ r, n: (seed = (seed * 16807) % 2147483647) }))
       .sort((a, b) => a.n - b.n)
       .slice(0, 20);
+    const names = new Set(selected.flatMap(({ r }) => [r.fromCity, r.toCity]));
     for (const r of routes) {
       const [x, y] = xy(r.start),
         [a, b] = xy(r.end);
@@ -35,7 +39,7 @@ export default defineElement((ctx) =>
       g.beginPath();
       g.moveTo(x, y);
       g.quadraticCurveTo((a + x) / 2, (y + b) / 2 - Math.hypot(x - a, y - b) * 0.25, a, b);
-      g.strokeStyle = active ? "#ffb765" : "#3686ac70";
+      g.strokeStyle = active ? "#fa435b" : "#798b9c65";
       g.lineWidth = active ? u * (1 + r.weight * 0.2) : u;
       g.stroke();
       labels.set(r.fromCity, r.start);
@@ -43,11 +47,12 @@ export default defineElement((ctx) =>
     }
     for (const [name, pos] of labels) {
       const [x, y] = xy(pos);
-      g.fillStyle = "#92dfed";
+      g.fillStyle = names.has(name) ? "#fff" : "#8993a3";
       g.beginPath();
       g.arc(x, y, 4 * u, 0, 2 * Math.PI);
       g.fill();
-      g.font = "600 " + 14 * u + "px sans-serif";
+      if (!names.has(name)) continue;
+      g.font = "600 " + 10 * u + "px sans-serif";
       g.strokeStyle = "#081625";
       g.lineWidth = 5 * u;
       g.strokeText(name, x + 7 * u, y - 6 * u);
@@ -56,7 +61,7 @@ export default defineElement((ctx) =>
     }
     g.fillStyle = "#081625ed";
     g.fillRect(0, 0, w, 90 * u);
-    g.fillStyle = "#ffb765";
+    g.fillStyle = "#ff7080";
     g.font = "bold " + 15 * u + "px monospace";
     g.fillText("EUROPE   /   ROUTE EXPLORER", 26 * u, 32 * u);
     g.font = "600 " + 32 * u + "px sans-serif";
