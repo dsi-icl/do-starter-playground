@@ -6,15 +6,26 @@ The six original city presets and 100 route segments are included. A wall backen
 
 ## Local preview
 
-With Bun installed and the Vizzy checkout alongside this repository in `../vizzy-integration`, run from this repository root. Adjust the checkout path if needed.
+In a sibling Vite host with @vizzy/sdk 0.3.0 installed, add this plugin to the existing Vite configuration. Adjust the checkout path relative to the Vite root.
+
+```ts
+import { vizzy } from '@vizzy/sdk/vite';
+
+// Add to plugins
+vizzy({ root: '../do-starter-vizzy', simulate: true })
+```
+
+Open `/__vizzy/` under the Vite base URL. Select **Controllers → Two** to exercise two clients sharing one simulated wall. No separate preview server is needed.
+
+For a standalone preview with Bun installed and the Vizzy checkout alongside this repository in `../vizzy-integration`, run from this repository root. Adjust the checkout path if needed.
 
 ```sh
 bun ../vizzy-integration/packages/sdk/playground.ts project/screen.tsx --simulate
 ```
 
-Open the printed URL. Choose 3 × 2 and select Paris on the controller. All six panels should move together.
+Open the printed URL for the CLI or use the Vite preview above. Choose 3 × 2 and select Paris on the controller. All six panels should move together.
 
-The SDK playground supplies the wall layout and one controller frame. This repository supplies [the screen](project/screen.tsx), [controller UI](project/controller.tsx) and [simulated backend entry](server/index.ts). See `packages/sdk/README.md` in the Vizzy checkout under **Workspace layout** for the full filesystem conventions and **Local preview** for the packaged CLI.
+The SDK playground supplies the wall layout and one or two controller frames. This repository supplies [the screen](project/screen.tsx), [controller UI](project/controller.tsx) and [simulated backend entry](server/index.ts). See `packages/sdk/README.md` in the Vizzy checkout under **Workspace layout** for the full filesystem conventions and **Local preview** for the packaged CLI.
 
 ## Browser acceptance
 
