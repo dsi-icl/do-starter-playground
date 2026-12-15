@@ -51,3 +51,29 @@ vp run build -r
 ```bash
 vp run dev
 ```
+
+## Starter on Vizzy
+
+The existing website still runs with its original commands. The independent
+[wall project](apps/vizzy/README.md) lives in `apps/vizzy`. The subtree
+matches the deployment branch `feat/vizzy-port` at `d7d03d8`.
+
+For a quick preview from the repository root with Bun and a sibling Vizzy
+checkout, run the SDK playground. Adjust the sibling path as needed.
+
+```sh
+bun ../vizzy-integration/packages/sdk/playground.ts apps/vizzy/project/screen.tsx --simulate
+bun test ./apps/vizzy/tests
+```
+
+If Vite and `@vizzy/sdk` are available in this checkout, use
+`bun --bun vite --config vite.vizzy.config.mjs` to serve the shared
+playground with hot reload. Its root points to the nested wall project.
+The existing website configuration stays separate.
+
+For a fresh project, add its Studio Git URL as remote `vizzy` and push the
+source branch with `git push vizzy origin/feat/vizzy-port:refs/heads/main`.
+Only use that command when the remote-tracking branch matches the source
+you reviewed. For later edits in this checkout, export `apps/vizzy`
+as a subtree and reconcile its history with the existing deployment head
+before pushing. Never force-update an existing Studio project.
