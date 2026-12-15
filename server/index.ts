@@ -1,8 +1,10 @@
 import type { BackendEvent } from "@vizzy/sdk";
 import { CITY_MAP_VIEWS, type City } from "../shared/cities";
-export type View = { city: City; zoom: number; seed: number };
+import { initial, cameraAt, type View } from "../shared/timeline";
+export type { View } from "../shared/timeline";
 export default function backend(prev: { public?: View }, event: BackendEvent) {
-  const view: View = { city: "london", zoom: 9, seed: 1, ...prev.public };
+  const before = prev.public ?? initial;
+  const view = { ...before };
   for (const c of event.commands) {
     if (c.entry !== "controller/Project") continue;
     const action = c.input;
@@ -12,5 +14,8 @@ export default function backend(prev: { public?: View }, event: BackendEvent) {
     if (typeof action === "number" && Number.isInteger(action) && action >= 7 && action <= 12)
       view.zoom = action;
   }
+  if (view.city !== before.city || view.zoom !== before.zoom)
+    view.move = { from: cameraAt(before, event.now), at: event.now };
+  if (view.seed !== before.seed) view.revealAt = event.now;
   return { public: view };
 }

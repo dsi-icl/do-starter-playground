@@ -1,4 +1,4 @@
-import { defineElement, subscribe, asset } from "@vizzy/sdk";
+import { defineElement, subscribe, asset, serverNow } from "@vizzy/sdk";
 import {
   Deck,
   WebMercatorViewport,
@@ -7,8 +7,7 @@ import {
   GeoJsonLayer,
 } from "../vendor/deck.js";
 import { routes } from "../shared/routes";
-import { CITY_MAP_VIEWS } from "../shared/cities";
-import type { View } from "../server/index";
+import { cameraAt, initial, progress, type View } from "../shared/timeline";
 const LINE_REVEAL_STEPS = 96;
 type ArcSegment = (typeof routes)[number];
 type CurvedSegment = { id: string; source: number[]; target: number[]; weight: number; t: number };
@@ -42,34 +41,42 @@ export default defineElement(async (ctx) => {
     deviceProps: { type: "webgl", webgl: { preserveDrawingBuffer: true } },
     layers: [],
   });
-  let current: View | undefined;
+  let current: View = initial;
+  let cached: { seed: number; points: SiteMarker[]; lines: CurvedSegment[] } | undefined;
+  let animation = 0;
   function update(view: View) {
-    const base = CITY_MAP_VIEWS[view.city];
+    const now = serverNow();
+    const base = cameraAt(view, now);
     const w = ctx.layout?.screenWidth ?? 1920,
       h = ctx.layout?.screenHeight ?? 1080;
-    const viewport = new WebMercatorViewport({ ...base, zoom: view.zoom, width: w, height: h });
+    const viewport = new WebMercatorViewport({ ...base, width: w, height: h });
     const [cx, cy] = viewport.project([base.longitude, base.latitude]);
     const [longitude, latitude] = viewport.unproject([
       cx + ((ctx.col ?? 0) + 0.5 - (ctx.layout?.columns ?? 1) / 2) * w,
       cy + ((ctx.row ?? 0) + 0.5 - (ctx.layout?.rows ?? 1) / 2) * h,
     ]);
-    let seed = view.seed;
-    const selected = (
-      view.seed === 1
-        ? routes
-        : routes
-            .map((r) => ({ r, n: (seed = (seed * 16807) % 2147483647) }))
-            .sort((a, b) => a.n - b.n)
-            .slice(0, 24)
-            .map((v) => v.r)
-    );
-    const points = buildSiteMarkers(selected);
-    const lines = buildCurvedSegments(selected);
+    function geometry(view: View) {
+      let seed = view.seed;
+      const selected =
+        view.seed === 1
+          ? routes
+          : routes
+              .map((r) => ({ r, n: (seed = (seed * 16807) % 2147483647) }))
+              .sort((a, b) => a.n - b.n)
+              .slice(0, 24)
+              .map((v) => v.r);
+      const points = buildSiteMarkers(selected);
+      const lines = buildCurvedSegments(selected);
+      return { seed: view.seed, points, lines };
+    }
+    if (cached?.seed !== view.seed) cached = geometry(view);
+    const { points, lines } = cached;
+    const reveal = progress(view, now);
     deck.setProps({
       viewState: {
         longitude,
         latitude,
-        zoom: view.zoom + Math.log2(Math.max(1, innerWidth) / w),
+        zoom: base.zoom + Math.log2(Math.max(1, innerWidth) / w),
         pitch: 0,
         bearing: 0,
       },
@@ -90,7 +97,7 @@ export default defineElement(async (ctx) => {
         }),
         new LineLayer({
           id: "segments-lines",
-          data: lines,
+          data: reveal === 1 ? lines : lines.filter((line) => line.t <= reveal),
           getSourcePosition: (d: CurvedSegment) => d.source,
           getTargetPosition: (d: CurvedSegment) => d.target,
           getWidth: (d: CurvedSegment) => 3 + d.weight * 0.3,
@@ -105,26 +112,24 @@ export default defineElement(async (ctx) => {
       ],
     });
   }
-  subscribe<View>("*", (snapshot) => {
+  function draw() {
+    cancelAnimationFrame(animation);
     try {
-      const next = snapshot ?? { city: "london", zoom: 9, seed: 1 };
-      if (
-        !current ||
-        next.city !== current.city ||
-        next.seed !== current.seed ||
-        next.zoom !== current.zoom
-      ) {
-        update(next);
-        current = next;
-      }
+      update(current);
+      const now = serverNow();
+      if ((current.move && now < current.move.at + 1200) || progress(current, now) < 1)
+        animation = requestAnimationFrame(draw);
     } catch (e) {
       console.warn("Keeping last map", String(e));
     }
+  }
+  subscribe<View>("*", (snapshot) => {
+    if (!snapshot || JSON.stringify(current) === JSON.stringify(snapshot)) return;
+    current = snapshot;
+    draw();
   });
-  addEventListener("resize", () => {
-    if (current) update(current);
-  });
-  requestAnimationFrame(() => { if (!current) update({ city: "london", zoom: 9, seed: 1 }); });
+  addEventListener("resize", draw);
+  animation = requestAnimationFrame(draw);
   return canvas;
 });
 function buildCurvedSegments(segments: ArcSegment[]) {

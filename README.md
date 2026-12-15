@@ -35,7 +35,7 @@ Use a clean reference at f8b4690. Compare /screen?c=1&r=0 and /control with the 
 - VIZZY_PORT_EXPECT is `{"city":"berlin"}`
 - VIZZY_PORT_BUTTON is `Paris`
 
-The browser comparison covered London across all six screens and a Paris change on the upper middle tile. Both applications respond to the controller. All routes start visible. Shuffle chooses 24 routes. The reference showed streets and coastline. The port now includes offline country outlines. Street-level detail, camera transitions and progressive line reveal still differ. The reference raised a texture-limit error in headless Chromium despite rendering the London map.
+The browser comparison covered London across all six screens and a Paris change on the upper middle tile. Both applications respond to the controller. All routes start visible. Shuffle chooses 24 routes. The reference showed streets and coastline. The port now includes offline country outlines. Street-level detail remains unavailable. Camera changes interpolate over 1.2 seconds and shuffled lines reveal over two seconds. Both sample the SDK clock from a backend timestamp, including after a late join or a mid-move change of destination. The reference raised a texture-limit error in headless Chromium despite rendering the London map.
 
 ## Offline map
 
