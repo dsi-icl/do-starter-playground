@@ -1,4 +1,4 @@
-import type { BackendEvent } from "@vizzy/sdk";
+import type { BackendEvent } from "@dsi-icl/vizzy-sdk";
 import { CITY_MAP_VIEWS, type City } from "../shared/cities";
 import { initial, cameraAt, type View } from "../shared/timeline";
 export type { View } from "../shared/timeline";

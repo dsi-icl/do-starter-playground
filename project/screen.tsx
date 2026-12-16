@@ -1,4 +1,4 @@
-import { defineElement, subscribe, asset, serverNow } from "@vizzy/sdk";
+import { defineElement, subscribe, asset, serverNow } from "@dsi-icl/vizzy-sdk";
 import {
   Deck,
   WebMercatorViewport,

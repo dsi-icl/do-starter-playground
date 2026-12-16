@@ -1,4 +1,4 @@
-import { publicState, type ScreenContext } from "@vizzy/sdk";
+import { publicState, type ScreenContext } from "@dsi-icl/vizzy-sdk";
 export function wall<T>(
   ctx: ScreenContext,
   initial: T,

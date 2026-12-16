@@ -1,4 +1,4 @@
-import { defineElement, h, dispatch, subscribe } from "@vizzy/sdk";
+import { defineElement, h, dispatch, subscribe } from "@dsi-icl/vizzy-sdk";
 import { CITY_MAP_VIEWS } from "../shared/cities";
 import type { View } from "../server/index";
 export default defineElement(() => {

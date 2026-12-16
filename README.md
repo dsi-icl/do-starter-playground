@@ -6,24 +6,7 @@ The six original city presets and 100 route segments are included. A wall backen
 
 ## Local preview
 
-In a sibling Vite host with @vizzy/sdk 0.5.0 installed, add this plugin to the existing Vite configuration. Adjust the checkout path relative to the Vite root.
-
-```ts
-import { vizzy } from '@vizzy/sdk/vite';
-
-// Add to plugins
-vizzy({ root: '../do-starter-vizzy' })
-```
-
-Open the Vite base URL. Use `vizzy()` when Vite already starts at the workspace root. Set `shell: false` to keep an existing homepage and use `/__vizzy/`. Backend simulation is discovered from `server/index.ts`. Select **Controllers → Two** to exercise two clients sharing one simulated wall. Open the wall and controller links in separate windows to test the same wall. Both URLs must use the same `w` value. These are local previews. Studio loads the published entries from its project API and handles authentication outside the SDK frame.
-
-For a standalone preview with Bun installed and the Vizzy checkout alongside this repository in `../vizzy-integration`, run from this repository root. Adjust the checkout path if needed.
-
-```sh
-bun ../vizzy-integration/packages/sdk/playground.ts project/screen.tsx --simulate
-```
-
-Open the printed URL for the CLI or use the Vite preview above. Choose 3 × 2 and select Paris on the controller. All six panels should move together.
+Run `bun install --frozen-lockfile`, `bun run check`, `bun test tests` and `bun run dev` from this checkout. Open the printed Vite URL. The published @dsi-icl/vizzy-sdk 0.8.1 plugin supplies the preview shell and runs server/index.ts locally. Choose 3 × 2 screens and two controllers. Select Paris to check that all six screens move together.
 
 The SDK playground supplies the wall layout and one or two controller frames. This repository supplies [the screen](project/screen.tsx), [controller UI](project/controller.tsx) and [simulated backend entry](server/index.ts). See `packages/sdk/README.md` in the Vizzy checkout under **Workspace layout** for the full filesystem conventions and **Local preview** for the packaged CLI.
 
